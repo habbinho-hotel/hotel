@@ -65,14 +65,22 @@ if [ ! -e gamedata/config/UITexts.jsonc ]; then
   cp client/gamedata/config/UITexts.jsonc gamedata/config/UITexts.jsonc
 fi
 
-# Copy from Polar emulator (base assets)
-echo "  [copy] Assets from Polar emulator..."
-cp -rn emulator/Assets/images/.     gamedata/images/ 2> >(grep -v 'non-portable' >&2 || true)
-cp -rn emulator/Assets/badgeparts/. gamedata/c_images/groupbadge/badgeparts/ 2> >(grep -v 'non-portable' >&2 || true)
-
-# Copy additional folders expected by Octane client
-for folder in additions events furniextras navigator reception rules wallet; do
-  cp -rn emulator/Assets/images/$folder/     gamedata/images/$folder/ 2> >(grep -v 'non-portable' >&2 || true)
+# Instala as imagens do jogo e as peças dos emblemas a partir do gamedata.
+gamedata_source="${GAMEDATA_DIR:-client/gamedata}"
+for folder in images c_images/groupbadge/badgeparts; do
+  source_folder="$gamedata_source/$folder"
+  old_source_folder="emulator/Assets/${folder##*/}"
+  if [[ -z ${GAMEDATA_DIR:-} && ! -d $source_folder && -d $old_source_folder ]]; then
+    # Checkouts antigos do cliente podem depender das imagens do Polaris.
+    source_folder="$old_source_folder"
+  fi
+  if [[ ! -d $source_folder ]]; then
+    printf 'Pasta ausente: %s. Informe GAMEDATA_DIR com o caminho do gamedata.\n' "$source_folder" >&2
+    exit 1
+  fi
+  if [[ ! $source_folder -ef gamedata/$folder ]]; then
+    cp -rn -- "$source_folder/." "gamedata/$folder/" 2> >(grep -v 'non-portable' >&2 || true)
+  fi
 done
 
 # === NITRO-ASSETS INTEGRATION ===
@@ -171,14 +179,7 @@ if [ -d "$NITRO_ASSETS_DIR" ] || {
   nitro_assets_integrated=1
   echo "  [nitro-assets] Conjunto completo integrado com sucesso!"
 else
-  echo "  [nitro-assets] Usando assets do Polar emulator como fallback"
-  echo "  [copy] Assets from Polar emulator..."
-  cp -rn emulator/Assets/images/.     gamedata/images/ 2> >(grep -v 'non-portable' >&2 || true)
-  cp -rn emulator/Assets/badgeparts/. gamedata/c_images/groupbadge/badgeparts/ 2> >(grep -v 'non-portable' >&2 || true)
-
-  for folder in additions events furniextras navigator reception rules wallet; do
-    cp -rn emulator/Assets/images/$folder/     gamedata/images/$folder/ 2> >(grep -v 'non-portable' >&2 || true)
-  done
+  echo "  [nitro-assets] Importação indisponível. Usando os arquivos já instalados em gamedata/."
 fi
 
 # === HABBOASSETS.COM API MERGE ===

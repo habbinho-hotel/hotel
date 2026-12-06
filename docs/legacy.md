@@ -24,7 +24,7 @@ Isso recria os containers com os nomes novos e mantém os volumes de dados. Não
 
 ## Assets (obrigatório para o cliente carregar)
 
-O cliente busca os arquivos de `./gamedata/` em `http://localhost:8080/gamedata/`. O `setup.sh` copia os assets do emulador e importa o Nitro de `.cache/nitro-assets/`, baixando o repositório nessa pasta quando necessário.
+O cliente busca os arquivos de `./gamedata/` em `http://localhost:8080/gamedata/`. O `setup.sh` preenche `images/` e `c_images/groupbadge/badgeparts/` a partir do diretório indicado em `GAMEDATA_DIR`, preservando os arquivos que já existem. Por padrão, usa a cópia de gamedata do cliente. O setup também importa o Nitro de `.cache/nitro-assets/`, baixando o repositório nessa pasta quando necessário.
 
 Para reaproveitar uma cópia existente, defina `NITRO_ASSETS_DIR` no `.env` ou passe a variável ao executar o setup. Caminhos relativos partem da raiz da stack.
 
@@ -80,7 +80,7 @@ Backup do banco (o backup automático do Polaris está desligado porque a imagem
 docker compose exec db sh -c 'mariadb-dump -uroot -p"$MARIADB_ROOT_PASSWORD" "$MARIADB_DATABASE"' > backup.sql
 ```
 
-Atualizar para versões novas: `git -C emulator pull`, `git -C client pull`, depois `./setup.sh`. As migrations rodam sozinhas.
+Para atualizar, obtenha primeiro o `setup.sh` atual no repositório do hotel. Depois atualize o cliente e o emulador com `git pull` em cada checkout e rode `./setup.sh`. As migrations rodam sozinhas.
 
 ## Acessar de outra máquina da rede
 

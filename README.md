@@ -1,6 +1,6 @@
 # Habbinho Hotel
 
-Este repositório reúne o Octane, o Polaris e o pack de gamedata para desenvolvimento e deploy. O `release.env` fixa a combinação testada por digest de imagem e SHA-256 do pack. As imagens saem dos repositórios do client e do emulador.
+Este repositório integra o Octane, o Polaris e o pack externo de assets para desenvolvimento e deploy. O `release.env` fixa a combinação testada por digest de imagem e SHA-256 do pack. As imagens saem dos repositórios do client e do emulador. [Repositório de gamedata](https://github.com/habbinho-hotel/gamedata)
 
 ## Subir a release
 
@@ -13,7 +13,7 @@ make smoke
 
 Abra http://localhost:8080. O script cria `.env.hotel` com senhas locais, verifica o pack e reutiliza o cache nas próximas subidas. Os volumes guardam o banco, as chaves do Polaris e as do Caddy. Use `make ps`, `make logs` e `make down` para operar a stack.
 
-O manifesto vem vazio até a primeira publicação revisada. Nesse intervalo, use o fluxo de fontes abaixo. O projeto Compose anterior continua em [`docker-compose.yml`](docker-compose.yml) com o [guia legado](docs/legacy.md). Seus checkouts aninhados, `.env` e volumes ficam separados do novo fluxo.
+O manifesto vem vazio até a primeira publicação revisada. Nesse intervalo, use o fluxo de fontes abaixo.
 
 ## Trabalhar nas fontes
 
@@ -27,17 +27,16 @@ habbinho-hotel/
 └── gamedata/
 ```
 
-A partir do `hotel`, aponte para um pack já extraído que você tem autorização para usar. Mantenha `GAMEDATA_DIR` no ambiente da sessão para os demais comandos.
-O mesmo diretório é montado no Octane e no Polaris. Antes de subir, o script verifica os [arquivos necessários](scripts/required-gamedata.txt), incluindo os dois bundles de móveis usados na tela inicial.
+A partir do `hotel`, aponte `GAMEDATA_DIR` para o checkout de gamedata ao lado do stack ou para o caminho absoluto de um pack extraído. Mantenha a variável exportada para os demais comandos. O Octane e o Polaris montam o mesmo diretório em modo somente leitura. Antes de subir, o script confere os arquivos necessários, incluindo os dois bundles de móveis da tela inicial. [Arquivos necessários](scripts/required-gamedata.txt)
 
 ```sh
-export GAMEDATA_DIR=/caminho/do/pack-revisado
+export GAMEDATA_DIR="$(cd ../gamedata && pwd)"
 make local
 HOTEL_MODE=local make logs
 make watch  # recompila e recria só o Polaris ao alterar o código Java
 ```
 
-`make build` constrói as duas imagens locais. Use `./scripts/dev compose` para os subcomandos do Compose e `HOTEL_MODE=local` para selecionar os containers das fontes. Se o hotel legado estiver usando a porta 8080, crie um arquivo a partir de `.env.runtime.example`, gere senhas próprias e ajuste `HTTP_BIND`, `PUBLIC_URL` e `PUBLIC_WS_URL` para outra porta. Passe o caminho em `HOTEL_ENV_FILE`. Use `make smoke` na porta padrão ou `./scripts/smoke http://localhost:8081` na outra porta.
+`make build` constrói as duas imagens locais. Use `./scripts/dev compose` para os subcomandos do Compose e `HOTEL_MODE=local` para selecionar os containers das fontes. Para usar outra porta, crie um arquivo a partir de `.env.runtime.example`, gere senhas próprias e ajuste `HTTP_BIND`, `PUBLIC_URL` e `PUBLIC_WS_URL`. Passe o caminho em `HOTEL_ENV_FILE`. Use `make smoke` na porta padrão ou `./scripts/smoke http://localhost:8081` para testar na porta 8081.
 
 Para HMR, [siga o README do client](https://github.com/habbinho-hotel/client). Use Vite na porta 5173, encaminhe a API para `http://127.0.0.1:8080` e configure o WebSocket do jogo como `ws://localhost:8080/ws`. A API, o WS e as imagens de perfil chegam ao Polaris via Caddy. O Java usa JDK 25 e Maven Wrapper. Consulte o README do emulador para os testes de código e o harness de integração.
 

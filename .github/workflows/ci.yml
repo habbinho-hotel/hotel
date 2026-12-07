@@ -18,7 +18,6 @@ jobs:
           persist-credentials: false
       - name: Validate the scripts and Makefile
         run: |
-          bash -n setup.sh
           shellcheck scripts/dev scripts/fetch-gamedata scripts/check-gamedata scripts/smoke
           make --dry-run up local build watch assets logs ps down backup smoke
       - name: Render all Compose variants

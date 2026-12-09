@@ -1,4 +1,10 @@
-config/FigureData.json
+config/ExternalTexts.json
 config/UITexts.jsonc
+config/FurnitureData.json
+config/ProductData.json
+config/FigureData.json
+config/FigureMap.json
+config/EffectMap.json
+config/HabboAvatarActions.json
 furniture/landscape.hab
 furniture/bonusbag20_2.hab

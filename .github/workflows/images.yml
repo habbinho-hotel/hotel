@@ -1,0 +1,113 @@
+name: Publish images
+
+on:
+  push:
+    tags: ['image-v*']
+
+concurrency:
+  group: images-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  OCTANE_IMAGE: ghcr.io/habbinho-hotel/octane
+  POLARIS_IMAGE: ghcr.io/habbinho-hotel/polaris-emulator
+  SOURCE_REPO: ${{ github.server_url }}/${{ github.repository }}
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Require pinned source revisions
+        run: |
+          for key in POLARIS_REF OCTANE_REF OCTANE_RENDERER_REF; do
+            value=$(sed -n "s/^$key=//p" sources.env | tail -n 1)
+            if ! [[ $value =~ ^[0-9a-f]{40}$ ]]; then
+              printf '%s precisa ser um SHA de 40 caracteres em sources.env (valor atual: %s)\n' "$key" "${value:-vazio}" >&2
+              exit 1
+            fi
+          done
+
+      - name: Clone the component sources
+        run: ./scripts/sources
+
+      - name: Collect source metadata
+        id: sources
+        run: |
+          {
+            printf 'polaris=%s\n' "$(git -C .sources/Polaris-Emulator rev-parse HEAD)"
+            printf 'octane=%s\n' "$(git -C .sources/Octane rev-parse HEAD)"
+            printf 'renderer=%s\n' "$(git -C .sources/Octane-Renderer rev-parse HEAD)"
+            printf 'hotel=%s\n' "$GITHUB_SHA"
+          } >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-qemu-action@v4
+        with:
+          platforms: arm64
+      - uses: docker/setup-buildx-action@v4
+
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push Octane
+        run: |
+          docker buildx build \
+            --platform linux/amd64,linux/arm64 \
+            --file docker/octane/Dockerfile \
+            --build-context "octane=$PWD/.sources/Octane" \
+            --build-context "renderer=$PWD/.sources/Octane-Renderer" \
+            --build-arg "OCTANE_REPO=${{ github.server_url }}/habbinho-hotel/Octane" \
+            --build-arg "OCTANE_REVISION=${{ steps.sources.outputs.octane }}" \
+            --build-arg "OCTANE_RENDERER_REPO=${{ github.server_url }}/habbinho-hotel/Octane-Renderer" \
+            --build-arg "OCTANE_RENDERER_REVISION=${{ steps.sources.outputs.renderer }}" \
+            --build-arg "HOTEL_REPO=${{ env.SOURCE_REPO }}" \
+            --build-arg "HOTEL_REVISION=${{ steps.sources.outputs.hotel }}" \
+            --build-arg "IMAGE_VERSION=${{ github.ref_name }}" \
+            --tag "$OCTANE_IMAGE:${{ github.ref_name }}" \
+            --tag "$OCTANE_IMAGE:sha-${{ github.sha }}" \
+            --push docker/octane
+
+      - name: Build and push Polaris
+        run: |
+          docker buildx build \
+            --platform linux/amd64,linux/arm64 \
+            --file docker/polaris/Dockerfile \
+            --build-context "polaris=$PWD/.sources/Polaris-Emulator" \
+            --build-arg "POLARIS_REPO=${{ github.server_url }}/habbinho-hotel/Polaris-Emulator" \
+            --build-arg "POLARIS_REVISION=${{ steps.sources.outputs.polaris }}" \
+            --build-arg "HOTEL_REPO=${{ env.SOURCE_REPO }}" \
+            --build-arg "HOTEL_REVISION=${{ steps.sources.outputs.hotel }}" \
+            --build-arg "IMAGE_VERSION=${{ github.ref_name }}" \
+            --tag "$POLARIS_IMAGE:${{ github.ref_name }}" \
+            --tag "$POLARIS_IMAGE:sha-${{ github.sha }}" \
+            --push docker/polaris
+
+      - name: Record the image digests
+        run: |
+          octane_digest=$(docker buildx imagetools inspect "$OCTANE_IMAGE:${{ github.ref_name }}" --format '{{json .Manifest}}' | jq -r '.digest')
+          polaris_digest=$(docker buildx imagetools inspect "$POLARIS_IMAGE:${{ github.ref_name }}" --format '{{json .Manifest}}' | jq -r '.digest')
+          {
+            printf '### Imagens publicadas\n\n'
+            printf '| Imagem | Digest |\n| --- | --- |\n'
+            printf '| `%s:%s` | `%s` |\n' "$OCTANE_IMAGE" "${{ github.ref_name }}" "$octane_digest"
+            printf '| `%s:%s` | `%s` |\n' "$POLARIS_IMAGE" "${{ github.ref_name }}" "$polaris_digest"
+            printf '\nCopie estes valores para `release.env` junto das revisões:\n\n'
+            printf '```text\n'
+            printf 'OCTANE_IMAGE=%s:%s@%s\n' "$OCTANE_IMAGE" "${{ github.ref_name }}" "$octane_digest"
+            printf 'POLARIS_IMAGE=%s:%s@%s\n' "$POLARIS_IMAGE" "${{ github.ref_name }}" "$polaris_digest"
+            printf 'OCTANE_REVISION=%s\n' "${{ steps.sources.outputs.octane }}"
+            printf 'OCTANE_RENDERER_REVISION=%s\n' "${{ steps.sources.outputs.renderer }}"
+            printf 'POLARIS_REVISION=%s\n' "${{ steps.sources.outputs.polaris }}"
+            printf '```\n'
+          } >> "$GITHUB_STEP_SUMMARY"

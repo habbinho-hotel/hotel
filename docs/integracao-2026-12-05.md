@@ -1,5 +1,7 @@
 # Integração Polaris e Octane de 5 de dezembro de 2026
 
+> Registro histórico da integração. Os componentes agora vêm de `Polaris-Emulator`, `Octane` e `Octane-Renderer`, e as imagens usam `ghcr.io/habbinho-hotel/polaris-emulator` e `ghcr.io/habbinho-hotel/octane`. Consulte o [README](../README.md) para o fluxo e os nomes atuais.
+
 ## Revisões e bases
 
 | Componente | Referência Habbinho de partida | Base comum | `main` do upstream |

@@ -18,15 +18,18 @@ jobs:
           persist-credentials: false
       - name: Validate the scripts and Makefile
         run: |
-          shellcheck scripts/dev scripts/fetch-gamedata scripts/check-gamedata scripts/smoke
-          make --dry-run up local build watch assets logs ps down backup smoke
+          shellcheck scripts/dev scripts/sources scripts/fetch-gamedata scripts/check-gamedata scripts/smoke docker/polaris/entrypoint.sh docker/octane/entrypoint.sh
+          make --dry-run up dev local sources pull build watch assets logs ps down backup smoke
       - name: Render all Compose variants
         env:
-          CLIENT_IMAGE: example/client:test
+          OCTANE_IMAGE: example/octane:test
           POLARIS_IMAGE: example/polaris:test
           DB_PASSWORD: test
           DB_ROOT_PASSWORD: test
           GAMEDATA_DIR: .
+          POLARIS_SOURCE_DIR: .
+          OCTANE_SOURCE_DIR: .
+          OCTANE_RENDERER_SOURCE_DIR: .
         run: |
           docker compose -f compose.images.yaml config --quiet
           docker compose -f compose.images.yaml -f compose.dev.yaml config --quiet
@@ -34,7 +37,7 @@ jobs:
             docker compose -f compose.images.yaml -f compose.prod.yaml config --quiet
       - name: Smoke test a pinned release
         run: |
-          if grep -qE '^(CLIENT_IMAGE|POLARIS_IMAGE|GAMEDATA_VERSION|GAMEDATA_URL|GAMEDATA_SHA256)=.+' release.env; then
+          if grep -qE '^(OCTANE_IMAGE|POLARIS_IMAGE|GAMEDATA_VERSION|GAMEDATA_URL|GAMEDATA_SHA256|OCTANE_REVISION|OCTANE_RENDERER_REVISION|POLARIS_REVISION)=.+' release.env; then
             make up
             make smoke
           else

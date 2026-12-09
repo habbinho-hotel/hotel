@@ -1,0 +1,156 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
+
+usage() {
+  printf '%s\n' \
+    'Uso: ./scripts/sources [clone|update]' \
+    '  clone   clona os repositórios ausentes em SOURCES_DIR (padrão: .sources)' \
+    '  update  atualiza os checkouts limpos para o ref de sources.env' \
+    'O ambiente sobrescreve POLARIS_REPO/REF, OCTANE_REPO/REF e OCTANE_RENDERER_REPO/REF.' \
+    'Checkouts já existentes podem ser usados com POLARIS_SOURCE_DIR, OCTANE_SOURCE_DIR e OCTANE_RENDERER_SOURCE_DIR.'
+}
+
+fail() {
+  printf '%s\n' "$*" >&2
+  exit 1
+}
+
+action=${1:-clone}
+case "$action" in
+  clone|update) ;;
+  -h|--help) usage; exit 0 ;;
+  *) usage >&2; exit 2 ;;
+esac
+
+sources_file=${SOURCES_FILE:-sources.env}
+[[ -f $sources_file ]] || fail "Arquivo de fontes ausente: $sources_file"
+
+# O ambiente tem precedência sobre sources.env.
+declare -A overrides=()
+for key in POLARIS_REPO POLARIS_REF OCTANE_REPO OCTANE_REF OCTANE_RENDERER_REPO OCTANE_RENDERER_REF; do
+  if [[ -n ${!key:-} ]]; then
+    overrides[$key]=${!key}
+  fi
+done
+
+POLARIS_REPO=https://github.com/habbinho-hotel/Polaris-Emulator.git
+POLARIS_REF=main
+OCTANE_REPO=https://github.com/habbinho-hotel/Octane.git
+OCTANE_REF=main
+OCTANE_RENDERER_REPO=https://github.com/habbinho-hotel/Octane-Renderer.git
+OCTANE_RENDERER_REF=main
+while IFS='=' read -r key value || [[ -n $key ]]; do
+  case "$key" in
+    POLARIS_REPO|POLARIS_REF|OCTANE_REPO|OCTANE_REF|OCTANE_RENDERER_REPO|OCTANE_RENDERER_REF)
+      if [[ -n $value ]]; then
+        printf -v "$key" '%s' "$value"
+      fi
+      ;;
+  esac
+done < "$sources_file"
+for key in "${!overrides[@]}"; do
+  printf -v "$key" '%s' "${overrides[$key]}"
+done
+
+sources_dir=${SOURCES_DIR:-.sources}
+mkdir -p "$sources_dir"
+sources_dir=$(realpath -e -- "$sources_dir")
+
+# Um caminho explícito é um checkout do desenvolvedor: use-o como está e não
+# clone nem atualize por cima dele.
+checkout_dir() {
+  local name=$1 override=$2 variable=$3
+  if [[ -n $override ]]; then
+    local dir
+    dir=$(realpath -m -- "$override")
+    if [[ ! -e $dir/.git ]]; then
+      fail "$name: $variable não é um checkout git: $dir"
+    fi
+    printf '%s\n' "$dir"
+  else
+    printf '%s/%s\n' "$sources_dir" "$name"
+  fi
+}
+
+POLARIS_DIR=$(checkout_dir Polaris-Emulator "${POLARIS_SOURCE_DIR:-}" POLARIS_SOURCE_DIR)
+OCTANE_DIR=$(checkout_dir Octane "${OCTANE_SOURCE_DIR:-}" OCTANE_SOURCE_DIR)
+OCTANE_RENDERER_DIR=$(checkout_dir Octane-Renderer "${OCTANE_RENDERER_SOURCE_DIR:-}" OCTANE_RENDERER_SOURCE_DIR)
+
+clone_one() {
+  local name=$1 repo=$2 ref=$3 dir=$4
+  if [[ -e $dir/.git ]]; then
+    printf '[ok] %s já existe em %s\n' "$name" "$dir"
+    return 0
+  fi
+  if [[ -e $dir ]]; then
+    fail "$name existe e não é um checkout git: $dir"
+  fi
+  printf '[clone] %s (%s)\n' "$name" "$ref"
+  if ! git clone --depth 1 --branch "$ref" "$repo" "$dir"; then
+    # Um SHA não é aceito por --branch. Recomeça e busca o ref diretamente.
+    rm -rf -- "$dir"
+    git clone --depth 1 "$repo" "$dir"
+    git -C "$dir" fetch --depth 1 origin "$ref"
+    git -C "$dir" checkout --detach FETCH_HEAD
+  fi
+}
+
+update_one() {
+  local name=$1 repo=$2 ref=$3 dir=$4
+  if [[ ! -e $dir/.git ]]; then
+    clone_one "$@"
+    return 0
+  fi
+  if [[ -n $(git -C "$dir" status --porcelain) ]]; then
+    printf '[skip] %s tem alterações locais; não atualizei %s\n' "$name" "$dir" >&2
+    return 0
+  fi
+  printf '[update] %s (%s)\n' "$name" "$ref"
+  git -C "$dir" fetch --depth 1 origin "$ref"
+  git -C "$dir" checkout --detach FETCH_HEAD
+}
+
+sync_one() {
+  local name=$1 repo=$2 ref=$3 dir=$4 override=$5
+  if [[ -n $override ]]; then
+    printf '[ok] %s usa o checkout informado em %s\n' "$name" "$dir"
+    return 0
+  fi
+  if [[ $action == update ]]; then
+    update_one "$name" "$repo" "$ref" "$dir"
+  else
+    clone_one "$name" "$repo" "$ref" "$dir"
+  fi
+}
+
+sync_one Polaris-Emulator "$POLARIS_REPO" "$POLARIS_REF" "$POLARIS_DIR" "${POLARIS_SOURCE_DIR:-}"
+sync_one Octane "$OCTANE_REPO" "$OCTANE_REF" "$OCTANE_DIR" "${OCTANE_SOURCE_DIR:-}"
+sync_one Octane-Renderer "$OCTANE_RENDERER_REPO" "$OCTANE_RENDERER_REF" "$OCTANE_RENDERER_DIR" "${OCTANE_RENDERER_SOURCE_DIR:-}"
+
+POLARIS_REVISION=$(git -C "$POLARIS_DIR" rev-parse HEAD)
+OCTANE_REVISION=$(git -C "$OCTANE_DIR" rev-parse HEAD)
+OCTANE_RENDERER_REVISION=$(git -C "$OCTANE_RENDERER_DIR" rev-parse HEAD)
+
+metadata=$(mktemp "$sources_dir/.metadata.XXXXXX")
+trap 'rm -f -- "$metadata"' EXIT
+{
+  printf 'POLARIS_REPO=%s\n' "$POLARIS_REPO"
+  printf 'POLARIS_REF=%s\n' "$POLARIS_REF"
+  printf 'POLARIS_REVISION=%s\n' "$POLARIS_REVISION"
+  printf 'OCTANE_REPO=%s\n' "$OCTANE_REPO"
+  printf 'OCTANE_REF=%s\n' "$OCTANE_REF"
+  printf 'OCTANE_REVISION=%s\n' "$OCTANE_REVISION"
+  printf 'OCTANE_RENDERER_REPO=%s\n' "$OCTANE_RENDERER_REPO"
+  printf 'OCTANE_RENDERER_REF=%s\n' "$OCTANE_RENDERER_REF"
+  printf 'OCTANE_RENDERER_REVISION=%s\n' "$OCTANE_RENDERER_REVISION"
+} > "$metadata"
+chmod 644 "$metadata"
+mv -T -- "$metadata" "$sources_dir/metadata.env"
+trap - EXIT
+
+printf '\nFontes:\n'
+printf '  Polaris-Emulator  %s @ %s\n' "$POLARIS_REF" "$POLARIS_REVISION"
+printf '  Octane            %s @ %s\n' "$OCTANE_REF" "$OCTANE_REVISION"
+printf '  Octane-Renderer   %s @ %s\n' "$OCTANE_RENDERER_REF" "$OCTANE_RENDERER_REVISION"
+printf 'Metadados locais: %s\n' "$sources_dir/metadata.env"

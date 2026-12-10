@@ -56,6 +56,8 @@ done
 sources_dir=${SOURCES_DIR:-.sources}
 mkdir -p "$sources_dir"
 sources_dir=$(realpath -e -- "$sources_dir")
+exec 9>"$sources_dir/.lock"
+flock 9
 
 # Um caminho explícito é um checkout do desenvolvedor: use-o como está e não
 # clone nem atualize por cima dele.
@@ -77,24 +79,29 @@ POLARIS_DIR=$(checkout_dir Polaris-Emulator "${POLARIS_SOURCE_DIR:-}" POLARIS_SO
 OCTANE_DIR=$(checkout_dir Octane "${OCTANE_SOURCE_DIR:-}" OCTANE_SOURCE_DIR)
 OCTANE_RENDERER_DIR=$(checkout_dir Octane-Renderer "${OCTANE_RENDERER_SOURCE_DIR:-}" OCTANE_RENDERER_SOURCE_DIR)
 
-clone_one() {
+clone_one() (
   local name=$1 repo=$2 ref=$3 dir=$4
   if [[ -e $dir/.git ]]; then
     printf '[ok] %s já existe em %s\n' "$name" "$dir"
     return 0
   fi
-  if [[ -e $dir ]]; then
+  if [[ -e $dir || -L $dir ]]; then
     fail "$name existe e não é um checkout git: $dir"
   fi
   printf '[clone] %s (%s)\n' "$name" "$ref"
-  if ! git clone --depth 1 --branch "$ref" "$repo" "$dir"; then
-    # Um SHA não é aceito por --branch. Recomeça e busca o ref diretamente.
-    rm -rf -- "$dir"
-    git clone --depth 1 "$repo" "$dir"
-    git -C "$dir" fetch --depth 1 origin "$ref"
-    git -C "$dir" checkout --detach FETCH_HEAD
+  local staging
+  staging=$(mktemp -d "$sources_dir/.incoming.XXXXXX")
+  trap 'rm -rf -- "$staging"' EXIT
+  if ! git clone --depth 1 --branch "$ref" -- "$repo" "$staging/checkout"; then
+    # Um SHA não é aceito por --branch. Só instala o checkout após buscar o ref.
+    git clone --depth 1 -- "$repo" "$staging/fetched"
+    git -C "$staging/fetched" fetch --depth 1 origin "$ref"
+    git -C "$staging/fetched" checkout --detach FETCH_HEAD
+    mv -T -- "$staging/fetched" "$dir"
+    return
   fi
-}
+  mv -T -- "$staging/checkout" "$dir"
+)
 
 update_one() {
   local name=$1 repo=$2 ref=$3 dir=$4

@@ -4,10 +4,7 @@ up:
 	./scripts/dev up
 
 # Um comando para desenvolver: clona o que faltar, compila e sobe tudo.
-dev: sources
-	HOTEL_MODE=local ./scripts/dev up
-
-local: sources
+dev local:
 	HOTEL_MODE=local ./scripts/dev up
 
 sources:
@@ -16,7 +13,7 @@ sources:
 pull:
 	./scripts/sources update
 
-build: sources
+build:
 	HOTEL_MODE=local ./scripts/dev build
 
 watch: sources

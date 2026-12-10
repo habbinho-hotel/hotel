@@ -3,7 +3,7 @@ services:
     build:
       context: ./docker/polaris
       additional_contexts:
-        polaris: ${POLARIS_SOURCE_DIR:-.sources/Polaris-Emulator}
+        polaris: ${POLARIS_SOURCE_DIR:-${SOURCES_DIR:-.sources}/Polaris-Emulator}
       args:
         POLARIS_REPO: ${POLARIS_REPO:-https://github.com/habbinho-hotel/Polaris-Emulator}
         POLARIS_REVISION: ${POLARIS_REVISION:-unknown}
@@ -13,18 +13,18 @@ services:
     develop:
       watch:
         - action: rebuild
-          path: ${POLARIS_SOURCE_DIR:-.sources/Polaris-Emulator}/Emulator
+          path: ${POLARIS_SOURCE_DIR:-${SOURCES_DIR:-.sources}/Polaris-Emulator}/Emulator
           ignore:
             - target/
         - action: rebuild
-          path: "${POLARIS_SOURCE_DIR:-.sources/Polaris-Emulator}/config example/config.ini.example"
+          path: "${POLARIS_SOURCE_DIR:-${SOURCES_DIR:-.sources}/Polaris-Emulator}/config example/config.ini.example"
 
   client:
     build:
       context: ./docker/octane
       additional_contexts:
-        octane: ${OCTANE_SOURCE_DIR:-.sources/Octane}
-        renderer: ${OCTANE_RENDERER_SOURCE_DIR:-.sources/Octane-Renderer}
+        octane: ${OCTANE_SOURCE_DIR:-${SOURCES_DIR:-.sources}/Octane}
+        renderer: ${OCTANE_RENDERER_SOURCE_DIR:-${SOURCES_DIR:-.sources}/Octane-Renderer}
       args:
         OCTANE_REPO: ${OCTANE_REPO:-https://github.com/habbinho-hotel/Octane}
         OCTANE_REVISION: ${OCTANE_REVISION:-unknown}
@@ -36,34 +36,34 @@ services:
     develop:
       watch:
         - action: rebuild
-          path: ${OCTANE_SOURCE_DIR:-.sources/Octane}/src
+          path: ${OCTANE_SOURCE_DIR:-${SOURCES_DIR:-.sources}/Octane}/src
         - action: rebuild
-          path: ${OCTANE_SOURCE_DIR:-.sources/Octane}/public
+          path: ${OCTANE_SOURCE_DIR:-${SOURCES_DIR:-.sources}/Octane}/public
         - action: rebuild
-          path: ${OCTANE_SOURCE_DIR:-.sources/Octane}/scripts
+          path: ${OCTANE_SOURCE_DIR:-${SOURCES_DIR:-.sources}/Octane}/scripts
         - action: rebuild
-          path: ${OCTANE_SOURCE_DIR:-.sources/Octane}/css-utils
+          path: ${OCTANE_SOURCE_DIR:-${SOURCES_DIR:-.sources}/Octane}/css-utils
         - action: rebuild
-          path: ${OCTANE_SOURCE_DIR:-.sources/Octane}/localization
+          path: ${OCTANE_SOURCE_DIR:-${SOURCES_DIR:-.sources}/Octane}/localization
         - action: rebuild
-          path: ${OCTANE_SOURCE_DIR:-.sources/Octane}/texts
+          path: ${OCTANE_SOURCE_DIR:-${SOURCES_DIR:-.sources}/Octane}/texts
         - action: rebuild
-          path: ${OCTANE_SOURCE_DIR:-.sources/Octane}/Content-Gamedata
+          path: ${OCTANE_SOURCE_DIR:-${SOURCES_DIR:-.sources}/Octane}/Content-Gamedata
         - action: rebuild
-          path: ${OCTANE_SOURCE_DIR:-.sources/Octane}/package.json
+          path: ${OCTANE_SOURCE_DIR:-${SOURCES_DIR:-.sources}/Octane}/package.json
         - action: rebuild
-          path: ${OCTANE_SOURCE_DIR:-.sources/Octane}/yarn.lock
+          path: ${OCTANE_SOURCE_DIR:-${SOURCES_DIR:-.sources}/Octane}/yarn.lock
         - action: rebuild
-          path: ${OCTANE_SOURCE_DIR:-.sources/Octane}/vite.config.mjs
+          path: ${OCTANE_SOURCE_DIR:-${SOURCES_DIR:-.sources}/Octane}/vite.config.mjs
         - action: rebuild
-          path: ${OCTANE_SOURCE_DIR:-.sources/Octane}/configuration-keys.json
+          path: ${OCTANE_SOURCE_DIR:-${SOURCES_DIR:-.sources}/Octane}/configuration-keys.json
         - action: rebuild
-          path: ${OCTANE_RENDERER_SOURCE_DIR:-.sources/Octane-Renderer}/src
+          path: ${OCTANE_RENDERER_SOURCE_DIR:-${SOURCES_DIR:-.sources}/Octane-Renderer}/src
         - action: rebuild
-          path: ${OCTANE_RENDERER_SOURCE_DIR:-.sources/Octane-Renderer}/packages
+          path: ${OCTANE_RENDERER_SOURCE_DIR:-${SOURCES_DIR:-.sources}/Octane-Renderer}/packages
         - action: rebuild
-          path: ${OCTANE_RENDERER_SOURCE_DIR:-.sources/Octane-Renderer}/protocol
+          path: ${OCTANE_RENDERER_SOURCE_DIR:-${SOURCES_DIR:-.sources}/Octane-Renderer}/protocol
         - action: rebuild
-          path: ${OCTANE_RENDERER_SOURCE_DIR:-.sources/Octane-Renderer}/package.json
+          path: ${OCTANE_RENDERER_SOURCE_DIR:-${SOURCES_DIR:-.sources}/Octane-Renderer}/package.json
         - action: rebuild
-          path: ${OCTANE_RENDERER_SOURCE_DIR:-.sources/Octane-Renderer}/yarn.lock
+          path: ${OCTANE_RENDERER_SOURCE_DIR:-${SOURCES_DIR:-.sources}/Octane-Renderer}/yarn.lock

@@ -20,7 +20,7 @@ make up
 make smoke
 ```
 
-Abra http://localhost:8080. O script cria `.env.hotel` com senhas locais, verifica o pack e reutiliza o cache nas próximas subidas. Os volumes guardam o banco, as chaves do Polaris e as do Caddy. Use `make ps`, `make logs` e `make down` para operar a stack.
+Abra http://localhost:8080. O script usa as imagens publicadas, cria `.env.hotel` com senhas locais e verifica o pack em `.cache/gamedata/`. Os volumes guardam o banco, as chaves do Polaris e as do Caddy. Use `make ps`, `make logs` e `make down` para operar a stack.
 
 Para usar outra porta, crie um arquivo a partir de `.env.runtime.example`, ajuste `HTTP_BIND`, `PUBLIC_URL` e `PUBLIC_WS_URL`, gere as senhas e passe o caminho em `HOTEL_ENV_FILE`. Use `./scripts/smoke http://localhost:8081` para testar a porta alternativa.
 
@@ -35,7 +35,7 @@ make dev
 make smoke
 ```
 
-O primeiro build baixa dependências do Maven e do Yarn e pode demorar. O pack de assets é montado do diretório local `./gamedata` por padrão; use `GAMEDATA_DIR=/caminho/absoluto` para apontar outro checkout. O `make dev` valida os arquivos obrigatórios antes de subir e monta o mesmo diretório, somente leitura, no Polaris e no Octane.
+O primeiro build baixa dependências do Maven e do Yarn e pode demorar. Coloque o pack local de assets em `.sources/gamedata/` ou defina `GAMEDATA_DIR` para usar outro local. Instalações com o pack em `./gamedata` continuam funcionando. O `make dev` valida os arquivos obrigatórios antes de subir e monta o mesmo diretório, somente leitura, no Polaris e no Octane.
 
 Layout padrão:
 
@@ -44,14 +44,14 @@ hotel/
 ├── .sources/
 │   ├── Polaris-Emulator/
 │   ├── Octane/
-│   └── Octane-Renderer/
-├── gamedata/
+│   ├── Octane-Renderer/
+│   └── gamedata/
 └── docker/
     ├── octane/
     └── polaris/
 ```
 
-As antigas pastas `client/` e `emulator/` são ignoradas pelo Git e não fazem parte do stack atual; os checkouts usados são os de `.sources/`.
+O Git do hotel ignora todo o diretório `.sources/`.
 
 Comandos úteis:
 
@@ -76,7 +76,7 @@ export GAMEDATA_DIR="$HOME/src/gamedata"
 make dev
 ```
 
-`SOURCES_DIR` muda o diretório padrão dos clones. `make dev` não clona por cima de um caminho explícito. Para fixar revisões diferentes, edite `sources.env` ou exporte `POLARIS_REF`, `OCTANE_REF` e `OCTANE_RENDERER_REF` (branch, tag ou SHA).
+`SOURCES_DIR` muda o diretório padrão dos clones e do pack local. `HOTEL_MODE=local ./scripts/dev up` e `HOTEL_MODE=local ./scripts/dev build` também clonam o que faltar e reutilizam os checkouts existentes, inclusive os caminhos explícitos. Para fixar revisões diferentes, edite `sources.env` ou exporte `POLARIS_REF`, `OCTANE_REF` e `OCTANE_RENDERER_REF` (branch, tag ou SHA).
 
 O Octane resolve o Renderer em um diretório irmão chamado `Octane-Renderer`; os checkouts em `.sources` já ficam nesse layout e os Dockerfiles preservam a composição. O Vite no host é opcional. Com a stack de `make dev` no ar, copie os exemplos de `public/configuration/` como o instalador do Octane faz e aponte `asset.url`, `gamedata.url` e `image.library.url` para o edge (`http://localhost:8080/gamedata` e `http://localhost:8080/gamedata/c_images/`). Use `AUTH_PROXY_TARGET=http://127.0.0.1:8080` e `ws://localhost:8080/ws`; o README do Octane descreve o instalador, o restante do fluxo e os requisitos de Node 22.12+ e Yarn 4.
 
@@ -96,7 +96,7 @@ Os nomes dos serviços foram mantidos para compatibilidade com os comandos e vol
 
 ## Metadados das imagens
 
-As imagens são publicadas por `.github/workflows/images.yml` quando o repositório do hotel recebe uma tag `image-v*`. O workflow exige SHAs de 40 caracteres em `sources.env`, clona essas revisões, compila `linux/amd64` e `linux/arm64` e publica:
+As imagens são publicadas por `.github/workflows/images.yml` quando o repositório do hotel recebe uma tag `image-v*`. O workflow exige SHAs de 40 caracteres em `sources.env`, clona essas revisões em `.sources/`, compila `linux/amd64` e `linux/arm64` e publica:
 
 - `ghcr.io/habbinho-hotel/octane:image-vX.Y.Z` e `:sha-<commit-do-hotel>`;
 - `ghcr.io/habbinho-hotel/polaris-emulator:image-vX.Y.Z` e `:sha-<commit-do-hotel>`.
@@ -157,7 +157,7 @@ PUBLIC_WS_URL=wss://hotel.exemplo/ws
 
 Fixe também `MARIADB_IMAGE` e `CADDY_IMAGE` por digest nesse arquivo. Configure portas 80 e 443 para o Caddy, que obtém e renova TLS. O Octane e o Polaris compartilham a mesma origem via `/api` e `/ws`. Banco e Polaris ficam na rede do Compose.
 
-Na primeira subida, prepare os serviços internos antes de expor o Caddy.
+O modo de produção usa as imagens por digest e o pack de assets do manifesto `release.env`. Na primeira subida, prepare os serviços internos antes de expor o Caddy.
 
 ```sh
 export HOTEL_MODE=prod HOTEL_ENV_FILE=/etc/habbinho/prod.env

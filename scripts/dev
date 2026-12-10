@@ -4,7 +4,8 @@ cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
 
 usage() {
   printf '%s\n' 'Uso: ./scripts/dev [up|build|assets|compose|backup]' \
-    'HOTEL_MODE=local usa os checkouts de .sources. HOTEL_MODE=prod aplica o override HTTPS.'
+    'HOTEL_MODE=local prepara os checkouts em SOURCES_DIR (.sources por padrão) em up e build.' \
+    'HOTEL_MODE=prod usa as imagens da release com HTTPS.'
 }
 
 fail() {
@@ -29,11 +30,6 @@ esac
 if [[ $action == build && $mode != local ]]; then
   fail 'O build das fontes usa HOTEL_MODE=local.'
 fi
-needs_sources=false
-if [[ $action == up || $action == build ]]; then
-  needs_sources=true
-fi
-
 release_file=${HOTEL_RELEASE_FILE:-release.env}
 [[ -f $release_file ]] || fail "Manifesto ausente: $release_file"
 while IFS='=' read -r key value || [[ -n $key ]]; do
@@ -47,30 +43,22 @@ while IFS='=' read -r key value || [[ -n $key ]]; do
   esac
 done < "$release_file"
 
-sources_dir=${SOURCES_DIR:-.sources}
-sources_dir=$(realpath -m -- "$sources_dir")
-export POLARIS_SOURCE_DIR=${POLARIS_SOURCE_DIR:-$sources_dir/Polaris-Emulator}
-export OCTANE_SOURCE_DIR=${OCTANE_SOURCE_DIR:-$sources_dir/Octane}
-export OCTANE_RENDERER_SOURCE_DIR=${OCTANE_RENDERER_SOURCE_DIR:-$sources_dir/Octane-Renderer}
-for var in POLARIS_SOURCE_DIR OCTANE_SOURCE_DIR OCTANE_RENDERER_SOURCE_DIR; do
-  value=${!var}
-  printf -v "$var" '%s' "$(realpath -m -- "$value")"
-  export "${var?}"
-done
-
 revision_of() {
   git -C "$1" rev-parse HEAD 2>/dev/null || printf 'unknown'
 }
 
 if [[ $mode == local ]]; then
+  if [[ $action == up || $action == build ]]; then
+    ./scripts/sources
+  fi
+
+  sources_dir=$(realpath -m -- "${SOURCES_DIR:-.sources}")
+  POLARIS_SOURCE_DIR=$(realpath -m -- "${POLARIS_SOURCE_DIR:-$sources_dir/Polaris-Emulator}")
+  OCTANE_SOURCE_DIR=$(realpath -m -- "${OCTANE_SOURCE_DIR:-$sources_dir/Octane}")
+  OCTANE_RENDERER_SOURCE_DIR=$(realpath -m -- "${OCTANE_RENDERER_SOURCE_DIR:-$sources_dir/Octane-Renderer}")
+  export POLARIS_SOURCE_DIR OCTANE_SOURCE_DIR OCTANE_RENDERER_SOURCE_DIR
   export OCTANE_IMAGE=habbinho/octane:local
   export POLARIS_IMAGE=habbinho/polaris:local
-
-  if [[ $needs_sources == true ]]; then
-    for var in POLARIS_SOURCE_DIR OCTANE_SOURCE_DIR OCTANE_RENDERER_SOURCE_DIR; do
-      [[ -d ${!var} ]] || fail "Fonte ausente em ${!var}. Rode make sources (ou make dev)."
-    done
-  fi
 
   # In local mode the checkout is authoritative. release.env revisions are for
   # the published images and must not leak into labels of a source build.
@@ -97,12 +85,14 @@ if [[ $mode == local ]]; then
   else
     if [[ -n ${GAMEDATA_DIR:-} ]]; then
       GAMEDATA_DIR=$(realpath -e -- "$GAMEDATA_DIR")
+    elif [[ -d $sources_dir/gamedata && -n $(ls -A -- "$sources_dir/gamedata") ]]; then
+      GAMEDATA_DIR=$(realpath -e -- "$sources_dir/gamedata")
     elif [[ -d gamedata && -n $(ls -A gamedata 2>/dev/null) ]]; then
       GAMEDATA_DIR=$(realpath -e -- gamedata)
     else
-      GAMEDATA_DIR=$(pwd)/gamedata
+      GAMEDATA_DIR=$sources_dir/gamedata
       if [[ $action == up || $action == assets ]]; then
-        fail "Pack de assets ausente em $GAMEDATA_DIR. Coloque o pack em ./gamedata ou defina GAMEDATA_DIR."
+        fail "Pack de assets ausente em $GAMEDATA_DIR. Coloque o pack nesse diretório ou defina GAMEDATA_DIR."
       fi
     fi
     if [[ $action == up || $action == assets ]]; then

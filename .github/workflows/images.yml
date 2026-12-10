@@ -16,6 +16,7 @@ env:
   OCTANE_IMAGE: ghcr.io/habbinho-hotel/octane
   POLARIS_IMAGE: ghcr.io/habbinho-hotel/polaris-emulator
   SOURCE_REPO: ${{ github.server_url }}/${{ github.repository }}
+  SOURCES_DIR: ${{ github.workspace }}/.sources
 
 jobs:
   publish:
@@ -43,9 +44,9 @@ jobs:
         id: sources
         run: |
           {
-            printf 'polaris=%s\n' "$(git -C .sources/Polaris-Emulator rev-parse HEAD)"
-            printf 'octane=%s\n' "$(git -C .sources/Octane rev-parse HEAD)"
-            printf 'renderer=%s\n' "$(git -C .sources/Octane-Renderer rev-parse HEAD)"
+            printf 'polaris=%s\n' "$(git -C "$SOURCES_DIR/Polaris-Emulator" rev-parse HEAD)"
+            printf 'octane=%s\n' "$(git -C "$SOURCES_DIR/Octane" rev-parse HEAD)"
+            printf 'renderer=%s\n' "$(git -C "$SOURCES_DIR/Octane-Renderer" rev-parse HEAD)"
             printf 'hotel=%s\n' "$GITHUB_SHA"
           } >> "$GITHUB_OUTPUT"
 
@@ -65,8 +66,8 @@ jobs:
           docker buildx build \
             --platform linux/amd64,linux/arm64 \
             --file docker/octane/Dockerfile \
-            --build-context "octane=$PWD/.sources/Octane" \
-            --build-context "renderer=$PWD/.sources/Octane-Renderer" \
+            --build-context "octane=$SOURCES_DIR/Octane" \
+            --build-context "renderer=$SOURCES_DIR/Octane-Renderer" \
             --build-arg "OCTANE_REPO=${{ github.server_url }}/habbinho-hotel/Octane" \
             --build-arg "OCTANE_REVISION=${{ steps.sources.outputs.octane }}" \
             --build-arg "OCTANE_RENDERER_REPO=${{ github.server_url }}/habbinho-hotel/Octane-Renderer" \
@@ -83,7 +84,7 @@ jobs:
           docker buildx build \
             --platform linux/amd64,linux/arm64 \
             --file docker/polaris/Dockerfile \
-            --build-context "polaris=$PWD/.sources/Polaris-Emulator" \
+            --build-context "polaris=$SOURCES_DIR/Polaris-Emulator" \
             --build-arg "POLARIS_REPO=${{ github.server_url }}/habbinho-hotel/Polaris-Emulator" \
             --build-arg "POLARIS_REVISION=${{ steps.sources.outputs.polaris }}" \
             --build-arg "HOTEL_REPO=${{ env.SOURCE_REPO }}" \

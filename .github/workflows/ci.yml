@@ -27,9 +27,6 @@ jobs:
           DB_PASSWORD: test
           DB_ROOT_PASSWORD: test
           GAMEDATA_DIR: .
-          POLARIS_SOURCE_DIR: .
-          OCTANE_SOURCE_DIR: .
-          OCTANE_RENDERER_SOURCE_DIR: .
         run: |
           docker compose -f compose.images.yaml config --quiet
           docker compose -f compose.images.yaml -f compose.dev.yaml config --quiet

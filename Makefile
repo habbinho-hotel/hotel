@@ -1,19 +1,26 @@
-.PHONY: up local build watch assets logs ps down backup smoke
+.PHONY: up dev local sources pull build watch assets logs ps down backup smoke
 
 up:
 	./scripts/dev up
 
-local:
+# Um comando para desenvolver: clona o que faltar, compila e sobe tudo.
+dev local:
 	HOTEL_MODE=local ./scripts/dev up
+
+sources:
+	./scripts/sources
+
+pull:
+	./scripts/sources update
 
 build:
 	HOTEL_MODE=local ./scripts/dev build
 
-watch:
-	HOTEL_MODE=local ./scripts/dev compose watch --no-up emulator
+watch: sources
+	HOTEL_MODE=local ./scripts/dev compose watch --no-up emulator client
 
 assets:
-	./scripts/dev assets
+	HOTEL_MODE=local ./scripts/dev assets
 
 logs:
 	./scripts/dev compose logs -f

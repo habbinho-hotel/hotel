@@ -4,7 +4,8 @@ cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
 
 usage() {
   printf '%s\n' 'Uso: ./scripts/dev [up|build|assets|compose|backup]' \
-    'HOTEL_MODE=local usa fontes irmãs. HOTEL_MODE=prod aplica o override HTTPS.'
+    'HOTEL_MODE=local prepara os checkouts em SOURCES_DIR (.sources por padrão) em up e build.' \
+    'HOTEL_MODE=prod usa as imagens da release com HTTPS.'
 }
 
 fail() {
@@ -29,45 +30,102 @@ esac
 if [[ $action == build && $mode != local ]]; then
   fail 'O build das fontes usa HOTEL_MODE=local.'
 fi
-
 release_file=${HOTEL_RELEASE_FILE:-release.env}
 [[ -f $release_file ]] || fail "Manifesto ausente: $release_file"
 while IFS='=' read -r key value || [[ -n $key ]]; do
   case "$key" in
-    CLIENT_IMAGE|POLARIS_IMAGE|GAMEDATA_VERSION|GAMEDATA_URL|GAMEDATA_SHA256)
-      export "$key=$value"
+    OCTANE_IMAGE|POLARIS_IMAGE|GAMEDATA_VERSION|GAMEDATA_URL|GAMEDATA_SHA256|\
+    OCTANE_REVISION|OCTANE_RENDERER_REVISION|POLARIS_REVISION)
+      if [[ -n $value ]]; then
+        export "$key=$value"
+      fi
       ;;
   esac
 done < "$release_file"
 
+revision_of() {
+  git -C "$1" rev-parse HEAD 2>/dev/null || printf 'unknown'
+}
+
 if [[ $mode == local ]]; then
-  export CLIENT_IMAGE=habbinho/client:local
-  export POLARIS_IMAGE=habbinho/emulator:local
+  if [[ $action == up || $action == build ]]; then
+    ./scripts/sources
+  fi
+
+  sources_dir=$(realpath -m -- "${SOURCES_DIR:-.sources}")
+  POLARIS_SOURCE_DIR=$(realpath -m -- "${POLARIS_SOURCE_DIR:-$sources_dir/Polaris-Emulator}")
+  OCTANE_SOURCE_DIR=$(realpath -m -- "${OCTANE_SOURCE_DIR:-$sources_dir/Octane}")
+  OCTANE_RENDERER_SOURCE_DIR=$(realpath -m -- "${OCTANE_RENDERER_SOURCE_DIR:-$sources_dir/Octane-Renderer}")
+  export POLARIS_SOURCE_DIR OCTANE_SOURCE_DIR OCTANE_RENDERER_SOURCE_DIR
+  export OCTANE_IMAGE=habbinho/octane:local
+  export POLARIS_IMAGE=habbinho/polaris:local
+
+  # In local mode the checkout is authoritative. release.env revisions are for
+  # the published images and must not leak into labels of a source build.
+  unset POLARIS_REVISION OCTANE_REVISION OCTANE_RENDERER_REVISION
+  POLARIS_REVISION=$(revision_of "$POLARIS_SOURCE_DIR")
+  OCTANE_REVISION=$(revision_of "$OCTANE_SOURCE_DIR")
+  OCTANE_RENDERER_REVISION=$(revision_of "$OCTANE_RENDERER_SOURCE_DIR")
+  export POLARIS_REVISION OCTANE_REVISION OCTANE_RENDERER_REVISION
+
+  export HOTEL_REPO=${HOTEL_REPO:-https://github.com/habbinho-hotel/hotel}
+  HOTEL_REVISION=$(git rev-parse HEAD 2>/dev/null || printf 'unknown')
+  export HOTEL_REVISION
+  image_revision=$(git rev-parse --short HEAD 2>/dev/null || printf 'unknown')
+  image_dirty=
+  if [[ -n $(git status --porcelain 2>/dev/null) ]]; then
+    image_dirty=-dirty
+  fi
+  IMAGE_VERSION=${IMAGE_VERSION:-local-$image_revision$image_dirty}
+  export IMAGE_VERSION
+
   if [[ $action == build ]]; then
     # The Dockerfiles build independently of the assets mounted at runtime.
     GAMEDATA_DIR=$(pwd)
-  elif [[ -n ${GAMEDATA_DIR:-} ]]; then
-    GAMEDATA_DIR=$(realpath -e -- "$GAMEDATA_DIR")
+  else
+    if [[ -n ${GAMEDATA_DIR:-} ]]; then
+      GAMEDATA_DIR=$(realpath -e -- "$GAMEDATA_DIR")
+    elif [[ -d $sources_dir/gamedata && -n $(ls -A -- "$sources_dir/gamedata") ]]; then
+      GAMEDATA_DIR=$(realpath -e -- "$sources_dir/gamedata")
+    elif [[ -d gamedata && -n $(ls -A gamedata 2>/dev/null) ]]; then
+      GAMEDATA_DIR=$(realpath -e -- gamedata)
+    else
+      GAMEDATA_DIR=$sources_dir/gamedata
+      if [[ $action == up || $action == assets ]]; then
+        fail "Pack de assets ausente em $GAMEDATA_DIR. Coloque o pack nesse diretório ou defina GAMEDATA_DIR."
+      fi
+    fi
     if [[ $action == up || $action == assets ]]; then
       bash scripts/check-gamedata "$GAMEDATA_DIR"
     fi
   fi
-elif [[ $action != assets ]]; then
+else
   image_ref='(:[a-zA-Z0-9_.-]+)?@sha256:[0-9a-f]{64}'
-  if ! [[ ${CLIENT_IMAGE:-} =~ ^ghcr\.io/habbinho-hotel/client${image_ref}$ &&
-          ${POLARIS_IMAGE:-} =~ ^ghcr\.io/habbinho-hotel/emulator${image_ref}$ ]]; then
-    fail 'Preencha os digests do GHCR em release.env. Para testar as fontes com um pack revisado, use GAMEDATA_DIR=/caminho make local.'
+  if [[ $action != assets ]]; then
+    if ! [[ ${OCTANE_IMAGE:-} =~ ^ghcr\.io/habbinho-hotel/octane${image_ref}$ &&
+            ${POLARIS_IMAGE:-} =~ ^ghcr\.io/habbinho-hotel/polaris-emulator${image_ref}$ ]]; then
+      if [[ $action == up ]]; then
+        fail 'Preencha os digests do GHCR em release.env. Para testar as fontes com um pack revisado, use make dev.'
+      fi
+      export OCTANE_IMAGE=${OCTANE_IMAGE:-example/octane:unset}
+      export POLARIS_IMAGE=${POLARIS_IMAGE:-example/polaris:unset}
+    fi
+    if [[ $action == up ]] && ! [[ ${OCTANE_REVISION:-} =~ ^[0-9a-f]{40}$ &&
+            ${OCTANE_RENDERER_REVISION:-} =~ ^[0-9a-f]{40}$ &&
+            ${POLARIS_REVISION:-} =~ ^[0-9a-f]{40}$ ]]; then
+      fail 'Preencha as revisões de origem em release.env.'
+    fi
   fi
-fi
 
-if [[ $mode != local || -z ${GAMEDATA_DIR:-} ]]; then
-  if ! [[ ${GAMEDATA_VERSION:-} =~ ^[[:alnum:]][[:alnum:]._-]*$ &&
-          ${GAMEDATA_SHA256:-} =~ ^[0-9a-f]{64}$ && ${GAMEDATA_URL:-} == https://* ]]; then
-    fail 'Configure versão, URL HTTPS e SHA-256 do pack autorizado em release.env, ou informe GAMEDATA_DIR no modo local.'
-  fi
-  GAMEDATA_DIR="$(pwd)/.cache/gamedata/$GAMEDATA_VERSION"
   if [[ $action == up || $action == assets ]]; then
+    if ! [[ ${GAMEDATA_VERSION:-} =~ ^[[:alnum:]][[:alnum:]._-]*$ &&
+            ${GAMEDATA_SHA256:-} =~ ^[0-9a-f]{64}$ && ${GAMEDATA_URL:-} == https://* ]]; then
+      fail 'Configure versão, URL HTTPS e SHA-256 do pack autorizado em release.env.'
+    fi
+    GAMEDATA_DIR="$(pwd)/.cache/gamedata/$GAMEDATA_VERSION"
     ./scripts/fetch-gamedata "$GAMEDATA_DIR"
+  else
+    GAMEDATA_DIR="$(pwd)/.cache/gamedata/${GAMEDATA_VERSION:-release}"
   fi
 fi
 export GAMEDATA_DIR
@@ -101,10 +159,14 @@ esac
 case "$action" in
   up)
     if [[ $mode == local ]]; then
-      COMPOSE_PARALLEL_LIMIT=${COMPOSE_PARALLEL_LIMIT:-1} "${compose[@]}" up -d --build --wait --wait-timeout 360 "$@"
+      COMPOSE_PARALLEL_LIMIT=${COMPOSE_PARALLEL_LIMIT:-1} "${compose[@]}" up -d --build --wait --wait-timeout 600 "$@"
     else
-      "${compose[@]}" up -d --wait --wait-timeout 360 "$@"
+      "${compose[@]}" up -d --wait --wait-timeout 600 "$@"
     fi
+    if [[ -z ${PUBLIC_URL:-} && -f $env_file ]]; then
+      PUBLIC_URL=$(sed -n 's/^PUBLIC_URL=//p' "$env_file" | tail -n 1)
+    fi
+    printf '\nHotel disponível em %s\n' "${PUBLIC_URL:-http://localhost:8080}"
     ;;
   build)
     COMPOSE_PARALLEL_LIMIT=${COMPOSE_PARALLEL_LIMIT:-1} "${compose[@]}" build "$@"

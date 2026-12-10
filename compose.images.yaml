@@ -41,7 +41,7 @@ services:
           create_host_path: false
 
   client:
-    image: ${CLIENT_IMAGE:?configure CLIENT_IMAGE}
+    image: ${OCTANE_IMAGE:?configure OCTANE_IMAGE}
     restart: unless-stopped
     environment:
       PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8080}

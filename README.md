@@ -1,6 +1,15 @@
 # Habbinho Hotel
 
-Este repositório integra o Octane, o Polaris e o pack externo de assets para desenvolvimento e deploy. O `release.env` fixa a combinação testada por digest de imagem e SHA-256 do pack. As imagens saem dos repositórios do client e do emulador. [Repositório de gamedata](https://github.com/habbinho-hotel/gamedata)
+Este repositório integra o Polaris, o Octane, o Octane-Renderer e o pack externo de assets para desenvolvimento e deploy. O `release.env` fixa a combinação testada por digest de imagem e SHA-256 do pack.
+
+Os componentes vêm de três repositórios:
+
+- [Polaris-Emulator](https://github.com/habbinho-hotel/Polaris-Emulator) — servidor Java, API HTTP, WebSocket e migrations;
+- [Octane](https://github.com/habbinho-hotel/Octane) — cliente web;
+- [Octane-Renderer](https://github.com/habbinho-hotel/Octane-Renderer) — SDK de renderização consumido pelo Octane como código-fonte;
+- [gamedata](https://github.com/habbinho-hotel/gamedata) — pack externo de assets.
+
+O stack mantém os Dockerfiles, o Compose e a configuração de runtime. Os repositórios de origem não precisam de distribuição Docker própria.
 
 ## Subir a release
 
@@ -11,47 +20,128 @@ make up
 make smoke
 ```
 
-Abra http://localhost:8080. O script cria `.env.hotel` com senhas locais, verifica o pack e reutiliza o cache nas próximas subidas. Os volumes guardam o banco, as chaves do Polaris e as do Caddy. Use `make ps`, `make logs` e `make down` para operar a stack.
+Abra http://localhost:8080. O script usa as imagens publicadas, cria `.env.hotel` com senhas locais e verifica o pack em `.cache/gamedata/`. Os volumes guardam o banco, as chaves do Polaris e as do Caddy. Use `make ps`, `make logs` e `make down` para operar a stack.
+
+Para usar outra porta, crie um arquivo a partir de `.env.runtime.example`, ajuste `HTTP_BIND`, `PUBLIC_URL` e `PUBLIC_WS_URL`, gere as senhas e passe o caminho em `HOTEL_ENV_FILE`. Use `./scripts/smoke http://localhost:8081` para testar a porta alternativa.
 
 O manifesto vem vazio até a primeira publicação revisada. Nesse intervalo, use o fluxo de fontes abaixo.
 
-## Trabalhar nas fontes
+## Desenvolvimento local
 
-Clone os quatro repositórios em diretórios irmãos.
-
-```text
-habbinho-hotel/
-├── hotel/
-├── client/
-├── emulator/
-└── gamedata/
-```
-
-A partir do `hotel`, aponte `GAMEDATA_DIR` para o checkout de gamedata ao lado do stack ou para o caminho absoluto de um pack extraído. Mantenha a variável exportada para os demais comandos. O Octane e o Polaris montam o mesmo diretório em modo somente leitura. Antes de subir, o script confere os arquivos necessários, incluindo os dois bundles de móveis da tela inicial. [Arquivos necessários](scripts/required-gamedata.txt)
+Um comando clona o que faltar em `.sources/`, compila as imagens e sobe a stack:
 
 ```sh
-export GAMEDATA_DIR="$(cd ../gamedata && pwd)"
-make local
-HOTEL_MODE=local make logs
-make watch  # recompila e recria só o Polaris ao alterar o código Java
+make dev
+make smoke
 ```
 
-`make build` constrói as duas imagens locais. Use `./scripts/dev compose` para os subcomandos do Compose e `HOTEL_MODE=local` para selecionar os containers das fontes. Para usar outra porta, crie um arquivo a partir de `.env.runtime.example`, gere senhas próprias e ajuste `HTTP_BIND`, `PUBLIC_URL` e `PUBLIC_WS_URL`. Passe o caminho em `HOTEL_ENV_FILE`. Use `make smoke` na porta padrão ou `./scripts/smoke http://localhost:8081` para testar na porta 8081.
+O primeiro build baixa dependências do Maven e do Yarn e pode demorar. Coloque o pack local de assets em `.sources/gamedata/` ou defina `GAMEDATA_DIR` para usar outro local. Instalações com o pack em `./gamedata` continuam funcionando. O `make dev` valida os arquivos obrigatórios antes de subir e monta o mesmo diretório, somente leitura, no Polaris e no Octane.
 
-Para HMR, [siga o README do client](https://github.com/habbinho-hotel/client). Use Vite na porta 5173, encaminhe a API para `http://127.0.0.1:8080` e configure o WebSocket do jogo como `ws://localhost:8080/ws`. A API, o WS e as imagens de perfil chegam ao Polaris via Caddy. O Java usa JDK 25 e Maven Wrapper. Consulte o README do emulador para os testes de código e o harness de integração.
+Layout padrão:
 
-Para sincronizar o fork do Polaris, adicione `https://github.com/duckietm/Polaris-Emulator.git` como remoto `upstream` uma vez. Em clone raso, obtenha o histórico com `git fetch --unshallow origin`. Faça `git fetch upstream` e `git merge upstream/main` numa branch de integração, rode `./mvnw -B verify` em `Emulator/` e promova por PR.
+```text
+hotel/
+├── .sources/
+│   ├── Polaris-Emulator/
+│   ├── Octane/
+│   ├── Octane-Renderer/
+│   └── gamedata/
+└── docker/
+    ├── octane/
+    └── polaris/
+```
+
+O Git do hotel ignora todo o diretório `.sources/`.
+
+Comandos úteis:
+
+```sh
+make sources  # clona os repositórios ausentes e grava .sources/metadata.env
+make pull     # atualiza checkouts limpos para os refs de sources.env
+make build    # compila as duas imagens sem subir
+make watch    # recompila e recria os serviços ao alterar fontes
+make assets   # imprime o diretório de gamedata efetivo
+HOTEL_MODE=local make logs
+HOTEL_MODE=local make ps
+HOTEL_MODE=local make down
+```
+
+Para usar checkouts existentes em vez de clonar, exporte os caminhos absolutos:
+
+```sh
+export POLARIS_SOURCE_DIR="$HOME/src/Polaris-Emulator"
+export OCTANE_SOURCE_DIR="$HOME/src/Octane"
+export OCTANE_RENDERER_SOURCE_DIR="$HOME/src/Octane-Renderer"
+export GAMEDATA_DIR="$HOME/src/gamedata"
+make dev
+```
+
+`SOURCES_DIR` muda o diretório padrão dos clones e do pack local. `HOTEL_MODE=local ./scripts/dev up` e `HOTEL_MODE=local ./scripts/dev build` também clonam o que faltar e reutilizam os checkouts existentes, inclusive os caminhos explícitos. Para fixar revisões diferentes, edite `sources.env` ou exporte `POLARIS_REF`, `OCTANE_REF` e `OCTANE_RENDERER_REF` (branch, tag ou SHA).
+
+O Octane resolve o Renderer em um diretório irmão chamado `Octane-Renderer`; os checkouts em `.sources` já ficam nesse layout e os Dockerfiles preservam a composição. O Vite no host é opcional. Com a stack de `make dev` no ar, copie os exemplos de `public/configuration/` como o instalador do Octane faz e aponte `asset.url`, `gamedata.url` e `image.library.url` para o edge (`http://localhost:8080/gamedata` e `http://localhost:8080/gamedata/c_images/`). Use `AUTH_PROXY_TARGET=http://127.0.0.1:8080` e `ws://localhost:8080/ws`; o README do Octane descreve o instalador, o restante do fluxo e os requisitos de Node 22.12+ e Yarn 4.
+
+A API, o WebSocket e `/profile-images/*` chegam ao Polaris pelo Caddy. O Java usa JDK 25 e o Maven Wrapper; consulte o README do Polaris para testes e harness de integração.
+
+A configuração do Octane é gerada no start do container a partir dos exemplos versionados. O layout atual é `configuration/config.jsonc` mais `configuration/config/{server,hotel,features,data}.jsonc` e `configuration/client-mode.json`. Arquivos montados por volume não são sobrescritos.
+
+### Nomes internos do Compose
+
+Os nomes dos serviços foram mantidos para compatibilidade com os comandos e volumes existentes:
+
+| Serviço | Imagem | Papel |
+| --- | --- | --- |
+| `emulator` | `POLARIS_IMAGE` | Polaris em `:2096` (API e WebSocket) |
+| `client` | `OCTANE_IMAGE` | Octane servido por nginx na porta 80 |
+| `edge` | Caddy | publica `HTTP_BIND` e encaminha `/ws`, `/api/*`, `/profile-images/*` e `/nitro-sec/*` ao Polaris |
+
+## Metadados das imagens
+
+As imagens são publicadas por `.github/workflows/images.yml` quando o repositório do hotel recebe uma tag `image-v*`. O workflow exige SHAs de 40 caracteres em `sources.env`, clona essas revisões em `.sources/`, compila `linux/amd64` e `linux/arm64` e publica:
+
+- `ghcr.io/habbinho-hotel/octane:image-vX.Y.Z` e `:sha-<commit-do-hotel>`;
+- `ghcr.io/habbinho-hotel/polaris-emulator:image-vX.Y.Z` e `:sha-<commit-do-hotel>`.
+
+O resumo do job imprime os digests multiarch e um bloco pronto para colar no `release.env`. As imagens carregam as labels OCI:
+
+| Label | Imagem Polaris | Imagem Octane |
+| --- | --- | --- |
+| `org.opencontainers.image.source` | repositório Polaris-Emulator | repositório Octane |
+| `org.opencontainers.image.revision` | commit do Polaris | commit do Octane |
+| `org.opencontainers.image.version` | tag `image-v*` | tag `image-v*` |
+| `org.opencontainers.image.licenses` | GPL-3.0-only | GPL-3.0-only |
+| `io.habbinho.octane.renderer.source` / `.revision` | — | repositório e commit do Octane-Renderer |
+| `io.habbinho.stack.source` / `.revision` | repositório e commit do hotel | repositório e commit do hotel |
+
+O `release.env` registra os mesmos SHAs em `POLARIS_REVISION`, `OCTANE_REVISION` e `OCTANE_RENDERER_REVISION`, além das imagens por digest e do pack. Um manifesto preenchido fica assim (valores ilustrativos):
+
+```dotenv
+OCTANE_IMAGE=ghcr.io/habbinho-hotel/octane:image-v1.2.3@sha256:...
+POLARIS_IMAGE=ghcr.io/habbinho-hotel/polaris-emulator:image-v1.2.3@sha256:...
+GAMEDATA_VERSION=2026-12-09
+GAMEDATA_URL=https://github.com/habbinho-hotel/gamedata/releases/download/2026-12-09/gamedata.tar.gz
+GAMEDATA_SHA256=...
+OCTANE_REVISION=<sha do Octane>
+OCTANE_RENDERER_REVISION=<sha do Octane-Renderer>
+POLARIS_REVISION=<sha do Polaris>
+```
+
+Para inspecionar uma imagem local:
+
+```sh
+docker image inspect habbinho/octane:local --format '{{json .Config.Labels}}'
+docker image inspect habbinho/polaris:local --format '{{json .Config.Labels}}'
+```
 
 ## Promover uma combinação
 
-1. Prepare o pack a partir de um diretório de staging revisado. Publique `gamedata.tar.gz` numa Release imutável, com o SHA-256. O pacote precisa ser autorizado para uso e redistribuição. O snapshot histórico requer auditoria antes de qualquer publicação nova. [Empacotador do gamedata](https://github.com/habbinho-hotel/gamedata)
-2. Depois da CI dos componentes, publique as imagens `linux/amd64` e `linux/arm64` com tags `image-vX.Y.Z`. Confira os digests dos índices multiarch no GHCR. Revise as licenças dos arquivos embarcados antes de publicar a imagem web.
-3. Abra um PR atualizando `release.env`. Use `ghcr.io/habbinho-hotel/client:image-vX.Y.Z@sha256:…` e o equivalente do emulador. Use uma versão nova de gamedata a cada alteração de bytes.
-4. Rode o smoke e confira no navegador cadastro ou login, entrada em quarto, avatar, inventário e requests de assets. Valide migrations em banco vazio e numa cópia do banco anterior. Use como referências os contratos em `emulator/protocol/`, `client.release.allowed` no banco e a configuração do Octane. Marque o commit do stack com uma tag depois da validação. A CI no stack cobre API, configuração, assets e handshake WS.
+1. Fixe as revisões em `sources.env` como SHAs de 40 caracteres e confirme a CI dos componentes. Marque o commit do hotel com uma tag `image-vX.Y.Z`; o workflow de imagens publica os dois pacotes e mostra os digests no resumo do job.
+2. Prepare o pack a partir de um diretório de staging revisado. Publique `gamedata.tar.gz` numa Release imutável, com o SHA-256. O pacote precisa ser autorizado para uso e redistribuição. O snapshot histórico requer auditoria antes de qualquer publicação nova. [Empacotador do gamedata](https://github.com/habbinho-hotel/gamedata)
+3. Abra um PR atualizando `release.env` com `ghcr.io/habbinho-hotel/octane:image-vX.Y.Z@sha256:…`, `ghcr.io/habbinho-hotel/polaris-emulator:image-vX.Y.Z@sha256:…`, as três revisões de origem e uma versão nova de gamedata a cada alteração de bytes.
+4. Rode o smoke e confira no navegador cadastro ou login, entrada em quarto, avatar, inventário e requests de assets. Valide migrations em banco vazio e numa cópia do banco anterior. Use como referências os contratos em `Polaris-Emulator/protocol/`, `client.release.allowed` no banco e a configuração do Octane. Marque o commit do stack com uma tag depois da validação. Com o manifesto preenchido, a CI do stack cobre API, configuração, assets e handshake WS.
 
 Mantenha o release anterior disponível para rollback. Configure revalidação de cache em `/gamedata/` e troque para URLs versionadas antes de habilitar cache imutável.
 
-As revisões, os testes e a ordem de recuperação da combinação atual estão no [registro da integração de 5 de dezembro de 2026](docs/integracao-2026-12-05.md).
+As revisões, os testes e a ordem de recuperação da integração de 5 de dezembro de 2026 estão no [registro histórico](docs/integracao-2026-12-05.md). Os nomes de repositório e imagem mudaram depois daquele registro; vale o fluxo descrito neste README.
 
 ## Deploy do MVP
 
@@ -65,9 +155,9 @@ PUBLIC_URL=https://hotel.exemplo
 PUBLIC_WS_URL=wss://hotel.exemplo/ws
 ```
 
-Fixe também `MARIADB_IMAGE` e `CADDY_IMAGE` por digest nesse arquivo. Configure portas 80 e 443 para o Caddy, que obtém e renova TLS. O client e o emulador compartilham a mesma origem via `/api` e `/ws`. Banco e Polaris ficam na rede do Compose.
+Fixe também `MARIADB_IMAGE` e `CADDY_IMAGE` por digest nesse arquivo. Configure portas 80 e 443 para o Caddy, que obtém e renova TLS. O Octane e o Polaris compartilham a mesma origem via `/api` e `/ws`. Banco e Polaris ficam na rede do Compose.
 
-Na primeira subida, prepare os serviços internos antes de expor o Caddy.
+O modo de produção usa as imagens por digest e o pack de assets do manifesto `release.env`. Na primeira subida, prepare os serviços internos antes de expor o Caddy.
 
 ```sh
 export HOTEL_MODE=prod HOTEL_ENV_FILE=/etc/habbinho/prod.env
@@ -97,7 +187,7 @@ Inclua os volumes `db-data` e `polaris-data` no disco persistente. Após parada 
 
 ### Backup e recuperação
 
-Rode `make backup` no modo do ambiente desejado. Ele gera um dump consistente, com lock das tabelas para cobrir MyISAM, em `.backups/`. Antes de migrations em produção, pare o Polaris e quaisquer outros escritores. Proteja o `prod.env` e faça uma cópia criptografada de `/data` do Polaris, que contém as chaves usadas pela instalação. Guarde os backups fora da VM.
+Rode `make backup` no modo do ambiente desejado (`HOTEL_MODE=local make backup` ou `HOTEL_MODE=prod HOTEL_ENV_FILE=... make backup`). Ele gera um dump consistente, com lock das tabelas para cobrir MyISAM, em `.backups/`. Antes de migrations em produção, pare o Polaris e quaisquer outros escritores. Proteja o `prod.env` e faça uma cópia criptografada de `/data` do Polaris, que contém as chaves usadas pela instalação. Guarde os backups fora da VM.
 
 Ensaie o restore num projeto Compose separado. Selecione o projeto de destino em `HOTEL_PROJECT_NAME` e confirme que seu banco `habbo` está vazio. Recupere as chaves no volume de destino com dono UID/GID 1000 e permissão `0600` para `secrets.env` antes de iniciar o Polaris.
 

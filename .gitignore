@@ -2,6 +2,7 @@
 .env
 gamedata/
 /.cache/
+/.sources/
 /client/
 /emulator/
 /.env.hotel

@@ -1,0 +1,27 @@
+{
+  "base.locale": "pt-BR",
+  "login.default.locale": "pt-BR",
+  "external.texts.url": [
+    "${gamedata.url}/config/ExternalTexts.json?t=%timestamp%",
+    "${gamedata.url}/config/UITexts.jsonc?t=%timestamp%",
+    "${gamedata.url}/config/text_translate/ExternalTexts_br.json?t=%timestamp%",
+    "/configuration/UITexts_br.jsonc.example"
+  ],
+  "furnidata.url": "/configuration/pt-br/FurnitureData.json",
+  "furnidata.translation.url": "${gamedata.url}/config/furniture_translate/FurnitureData_%locale%.json",
+  "productdata.url": "/configuration/pt-br/ProductData.json",
+  "loader": "Carregando...",
+  "loader.waiting": "Carregando conteúdo...",
+  "loading.task.assets": "Carregando os arquivos do jogo...",
+  "loading.task.localization": "Carregando as traduções...",
+  "loading.task.avatar": "Carregando o guarda-roupa...",
+  "loading.task.sounds": "Carregando os sons...",
+  "loading.task.renderer": "Preparando a exibição do hotel...",
+  "loading.task.engine": "Inicializando os gráficos...",
+  "loading.task.session": "Verificando a sessão...",
+  "loading.task.startsession": "Iniciando a sessão...",
+  "loading.task.userdata": "Carregando seus dados...",
+  "loading.task.rooms": "Carregando os quartos...",
+  "client.starting.revolving": "Preparando o hotel.../Carregando os quartos.../Organizando os mobis.../Tudo quase pronto!",
+  "client.loading.failed": "Não foi possível carregar o hotel"
+}

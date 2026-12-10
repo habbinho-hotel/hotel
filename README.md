@@ -86,6 +86,8 @@ A API, o WebSocket e `/profile-images/*` chegam ao Polaris pelo Caddy. O Java us
 
 A configuração do Octane é gerada no start do container a partir dos exemplos versionados. O layout atual é `configuration/config.jsonc` mais `configuration/config/{server,hotel,features,data}.jsonc` e `configuration/client-mode.json`. Arquivos montados por volume não são sobrescritos.
 
+O Octane inicia em português do Brasil. Os textos da interface vêm de `UITexts_br.jsonc.example`. O pack `gamedata` fornece `ExternalTexts_br.json`, `FurnitureData_br.json` e `ProductData_br.json` nas pastas de tradução em `config/`. Os nomes e descrições são combinados com o pack pelos identificadores existentes. O Polaris aplica uma migração que traduz mensagens padrão e preserva textos personalizados.
+
 ### Nomes internos do Compose
 
 Os nomes dos serviços foram mantidos para compatibilidade com os comandos e volumes existentes:

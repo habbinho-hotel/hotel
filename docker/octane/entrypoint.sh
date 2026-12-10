@@ -49,8 +49,35 @@ if [ ! -f "$CONF/config.jsonc" ]; then
     render config.example/hotel.jsonc config/hotel.jsonc
     render config.example/features.jsonc config/features.jsonc
     render config.example/data.jsonc config/data.jsonc
-    render config.example.jsonc config.jsonc
+    render config.example.jsonc config.jsonc 's|"config/data.jsonc"|"config/data.jsonc", "config/pt-br.jsonc"|'
   fi
+fi
+
+if [ -f "$CONF/config.jsonc" ] && grep -Fq '"config/pt-br.jsonc"' "$CONF/config.jsonc"; then
+  locale_dir="$CONF/pt-br"
+  gamedata=/usr/share/nginx/gamedata/config
+  translation_file() {
+    if [ -f "$gamedata/$1" ]; then
+      printf '%s\n' "$gamedata/$1"
+    else
+      printf '/dev/null\n'
+    fi
+  }
+
+  mkdir -p "$locale_dir"
+  jq --compact-output \
+    --slurpfile locale "$(translation_file furniture_translate/FurnitureData_br.json)" \
+    '($locale[0].roomitemtypes.furnitype // [] | INDEX(.classname)) as $room |
+     ($locale[0].wallitemtypes.furnitype // [] | INDEX(.classname)) as $wall |
+     .roomitemtypes.furnitype |= map(. + ($room[.classname] // {})) |
+     .wallitemtypes.furnitype |= map(. + ($wall[.classname] // {}))' \
+    "$gamedata/FurnitureData.json" > "$locale_dir/FurnitureData.json.tmp"
+  mv "$locale_dir/FurnitureData.json.tmp" "$locale_dir/FurnitureData.json"
+  jq --compact-output --slurpfile locale "$(translation_file product_translate/ProductData_br.json)" \
+    '($locale[0].productdata.product // [] | INDEX(.code)) as $products |
+     .productdata.product |= map(. + ($products[.code] // {}))' \
+    "$gamedata/ProductData.json" > "$locale_dir/ProductData.json.tmp"
+  mv "$locale_dir/ProductData.json.tmp" "$locale_dir/ProductData.json"
 fi
 
 render hotlooks.example.json hotlooks.json

@@ -44,6 +44,7 @@ RUN mkdir -p Octane/node_modules/@octane \
     && yarn build
 
 FROM nginx:stable-alpine
+RUN apk add --no-cache jq
 ARG OCTANE_REPO=https://github.com/habbinho-hotel/Octane
 ARG OCTANE_REVISION=unknown
 ARG OCTANE_RENDERER_REPO=https://github.com/habbinho-hotel/Octane-Renderer
@@ -66,4 +67,5 @@ COPY --from=build /src/Octane/dist/ /usr/share/nginx/html/
 COPY --from=octane LICENSE /usr/share/nginx/html/licenses/Octane.txt
 COPY --from=renderer LICENSE /usr/share/nginx/html/licenses/Octane-Renderer.txt
 COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY localization/pt-br.jsonc /usr/share/nginx/html/configuration/config/pt-br.jsonc
 COPY --chmod=755 entrypoint.sh /docker-entrypoint.d/40-octane-config.sh

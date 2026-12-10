@@ -3,7 +3,7 @@
 up:
 	./scripts/dev up
 
-# Um comando para desenvolver: clona o que faltar, compila e sobe tudo.
+# Sincroniza os repositórios, compila e sobe a stack.
 dev local:
 	HOTEL_MODE=local ./scripts/dev up
 

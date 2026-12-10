@@ -4,9 +4,9 @@ cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
 
 usage() {
   printf '%s\n' \
-    'Uso: ./scripts/sources [clone|update]' \
+    'Uso: ./scripts/sources [update|clone]' \
+    '  update  clona os ausentes e atualiza os checkouts limpos para o ref de sources.env (padrão)' \
     '  clone   clona os repositórios ausentes em SOURCES_DIR (padrão: .sources)' \
-    '  update  atualiza os checkouts limpos para o ref de sources.env' \
     'O ambiente sobrescreve POLARIS_REPO/REF, OCTANE_REPO/REF e OCTANE_RENDERER_REPO/REF.' \
     'Checkouts já existentes podem ser usados com POLARIS_SOURCE_DIR, OCTANE_SOURCE_DIR e OCTANE_RENDERER_SOURCE_DIR.'
 }
@@ -16,7 +16,7 @@ fail() {
   exit 1
 }
 
-action=${1:-clone}
+action=${1:-update}
 case "$action" in
   clone|update) ;;
   -h|--help) usage; exit 0 ;;
@@ -109,13 +109,23 @@ update_one() {
     clone_one "$@"
     return 0
   fi
-  if [[ -n $(git -C "$dir" status --porcelain) ]]; then
+  local status current requested
+  status=$(git -C "$dir" status --porcelain)
+  if [[ -n $status ]]; then
     printf '[skip] %s tem alterações locais; não atualizei %s\n' "$name" "$dir" >&2
     return 0
   fi
+  # Resolve caminhos locais antes de entrar no checkout para fazer o fetch.
+  if [[ -e $repo ]]; then
+    repo=$(realpath -e -- "$repo")
+  fi
   printf '[update] %s (%s)\n' "$name" "$ref"
-  git -C "$dir" fetch --depth 1 origin "$ref"
-  git -C "$dir" checkout --detach FETCH_HEAD
+  git -C "$dir" fetch --depth 1 -- "$repo" "$ref"
+  current=$(git -C "$dir" rev-parse HEAD)
+  requested=$(git -C "$dir" rev-parse 'FETCH_HEAD^{commit}')
+  if [[ $current != "$requested" ]]; then
+    git -C "$dir" checkout --detach "$requested"
+  fi
 }
 
 sync_one() {

@@ -4,7 +4,7 @@ cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
 
 usage() {
   printf '%s\n' 'Uso: ./scripts/dev [up|build|assets|compose|backup]' \
-    'HOTEL_MODE=local prepara os checkouts em SOURCES_DIR (.sources por padrão) em up e build.' \
+    'HOTEL_MODE=local sincroniza os checkouts em SOURCES_DIR (.sources por padrão) em up e build.' \
     'HOTEL_MODE=prod usa as imagens da release com HTTPS.'
 }
 

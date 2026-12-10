@@ -28,7 +28,7 @@ O manifesto vem vazio até a primeira publicação revisada. Nesse intervalo, us
 
 ## Desenvolvimento local
 
-Um comando clona o que faltar em `.sources/`, compila as imagens e sobe a stack:
+`make dev` sincroniza os repositórios em `.sources/`, compila as imagens e sobe a stack.
 
 ```sh
 make dev
@@ -56,8 +56,8 @@ O Git do hotel ignora todo o diretório `.sources/`.
 Comandos úteis:
 
 ```sh
-make sources  # clona os repositórios ausentes e grava .sources/metadata.env
-make pull     # atualiza checkouts limpos para os refs de sources.env
+make sources  # sincroniza os repositórios e grava .sources/metadata.env
+make pull     # executa a mesma sincronização sem compilar
 make build    # compila as duas imagens sem subir
 make watch    # recompila e recria os serviços ao alterar fontes
 make assets   # imprime o diretório de gamedata efetivo
@@ -76,7 +76,7 @@ export GAMEDATA_DIR="$HOME/src/gamedata"
 make dev
 ```
 
-`SOURCES_DIR` muda o diretório padrão dos clones e do pack local. `HOTEL_MODE=local ./scripts/dev up` e `HOTEL_MODE=local ./scripts/dev build` também clonam o que faltar e reutilizam os checkouts existentes, inclusive os caminhos explícitos. Para fixar revisões diferentes, edite `sources.env` ou exporte `POLARIS_REF`, `OCTANE_REF` e `OCTANE_RENDERER_REF` (branch, tag ou SHA).
+`SOURCES_DIR` muda o diretório dos clones e do pack local. Em modo local, `./scripts/dev up` e `./scripts/dev build` também clonam os repositórios ausentes e atualizam os clones limpos. O script preserva checkouts com alterações locais e os caminhos explícitos informados acima. Para escolher uma branch, tag ou SHA, edite `sources.env` ou exporte `POLARIS_REF`, `OCTANE_REF` e `OCTANE_RENDERER_REF`.
 
 O Octane resolve o Renderer em um diretório irmão chamado `Octane-Renderer`; os checkouts em `.sources` já ficam nesse layout e os Dockerfiles preservam a composição. O Vite no host é opcional. Com a stack de `make dev` no ar, copie os exemplos de `public/configuration/` como o instalador do Octane faz e aponte `asset.url`, `gamedata.url` e `image.library.url` para o edge (`http://localhost:8080/gamedata` e `http://localhost:8080/gamedata/c_images/`). Use `AUTH_PROXY_TARGET=http://127.0.0.1:8080` e `ws://localhost:8080/ws`; o README do Octane descreve o instalador, o restante do fluxo e os requisitos de Node 22.12+ e Yarn 4.
 

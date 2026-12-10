@@ -76,9 +76,9 @@ export GAMEDATA_DIR="$HOME/src/gamedata"
 make dev
 ```
 
-`SOURCES_DIR` muda o diretório dos clones e do pack local. Em modo local, `./scripts/dev up` e `./scripts/dev build` também clonam os repositórios ausentes e atualizam os clones limpos. O script preserva checkouts com alterações locais e os caminhos explícitos informados acima. Para escolher uma branch, tag ou SHA, edite `sources.env` ou exporte `POLARIS_REF`, `OCTANE_REF` e `OCTANE_RENDERER_REF`.
+`SOURCES_DIR` muda o diretório dos clones e do pack local. Em modo local, `./scripts/dev up` e `./scripts/dev build` clonam os repositórios ausentes e atualizam os clones limpos. Por padrão, Polaris, Octane e gamedata usam a branch `dev`; o Octane-Renderer usa `main`, pois não há branch `dev` publicada nesse repositório. O script preserva checkouts com alterações locais e os caminhos explícitos informados acima. Para escolher outra branch, tag ou SHA no modo local, exporte `POLARIS_REF`, `OCTANE_REF`, `OCTANE_RENDERER_REF` ou `GAMEDATA_REF`. `make sources` continua usando as referências definidas em `sources.env`.
 
-Use `GAMEDATA_REF` para escolher a revisão do pack e `GAMEDATA_REPO` para trocar o repositório de origem. O pack é necessário para subir a stack local. O build das imagens usa apenas os três repositórios de código.
+Use `GAMEDATA_REPO` para trocar o repositório de origem do pack. O pack é necessário para subir a stack local. O build das imagens usa apenas os três repositórios de código.
 
 O Octane resolve o Renderer em um diretório irmão chamado `Octane-Renderer`; os checkouts em `.sources` já ficam nesse layout e os Dockerfiles preservam a composição. O Vite no host é opcional. Com a stack de `make dev` no ar, copie os exemplos de `public/configuration/` como o instalador do Octane faz e aponte `asset.url`, `gamedata.url` e `image.library.url` para o edge (`http://localhost:8080/gamedata` e `http://localhost:8080/gamedata/c_images/`). Use `AUTH_PROXY_TARGET=http://127.0.0.1:8080` e `ws://localhost:8080/ws`; o README do Octane descreve o instalador, o restante do fluxo e os requisitos de Node 22.12+ e Yarn 4.
 

@@ -48,10 +48,16 @@ revision_of() {
 }
 
 if [[ $mode == local ]]; then
+  source_ref_args=(
+    "POLARIS_REF=${POLARIS_REF:-dev}"
+    "OCTANE_REF=${OCTANE_REF:-dev}"
+    "OCTANE_RENDERER_REF=${OCTANE_RENDERER_REF:-main}"
+    "GAMEDATA_REF=${GAMEDATA_REF:-dev}"
+  )
   if [[ $action == up ]]; then
-    ./scripts/sources update --with-gamedata
+    env "${source_ref_args[@]}" ./scripts/sources update --with-gamedata
   elif [[ $action == build ]]; then
-    ./scripts/sources
+    env "${source_ref_args[@]}" ./scripts/sources
   fi
 
   sources_dir=$(realpath -m -- "${SOURCES_DIR:-.sources}")

@@ -4,10 +4,11 @@ cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
 
 usage() {
   printf '%s\n' \
-    'Uso: ./scripts/sources [update|clone]' \
+    'Uso: ./scripts/sources [update|clone] [--with-gamedata]' \
     '  update  clona os ausentes e atualiza os checkouts limpos para o ref de sources.env (padrão)' \
     '  clone   clona os repositórios ausentes em SOURCES_DIR (padrão: .sources)' \
-    'O ambiente sobrescreve POLARIS_REPO/REF, OCTANE_REPO/REF e OCTANE_RENDERER_REPO/REF.' \
+    '  --with-gamedata  sincroniza também o pack de assets usado no modo local.' \
+    'O ambiente sobrescreve os repositórios e refs definidos em sources.env.' \
     'Checkouts já existentes podem ser usados com POLARIS_SOURCE_DIR, OCTANE_SOURCE_DIR e OCTANE_RENDERER_SOURCE_DIR.'
 }
 
@@ -22,13 +23,19 @@ case "$action" in
   -h|--help) usage; exit 0 ;;
   *) usage >&2; exit 2 ;;
 esac
+with_gamedata=${2:-}
+if [[ -n $with_gamedata && $with_gamedata != --with-gamedata ]] || (( $# > 2 )); then
+  usage >&2
+  exit 2
+fi
 
 sources_file=${SOURCES_FILE:-sources.env}
 [[ -f $sources_file ]] || fail "Arquivo de fontes ausente: $sources_file"
 
 # O ambiente tem precedência sobre sources.env.
 declare -A overrides=()
-for key in POLARIS_REPO POLARIS_REF OCTANE_REPO OCTANE_REF OCTANE_RENDERER_REPO OCTANE_RENDERER_REF; do
+source_keys=(POLARIS_REPO POLARIS_REF OCTANE_REPO OCTANE_REF OCTANE_RENDERER_REPO OCTANE_RENDERER_REF GAMEDATA_REPO GAMEDATA_REF)
+for key in "${source_keys[@]}"; do
   if [[ -n ${!key:-} ]]; then
     overrides[$key]=${!key}
   fi
@@ -40,9 +47,11 @@ OCTANE_REPO=https://github.com/habbinho-hotel/Octane.git
 OCTANE_REF=main
 OCTANE_RENDERER_REPO=https://github.com/habbinho-hotel/Octane-Renderer.git
 OCTANE_RENDERER_REF=main
+GAMEDATA_REPO=https://github.com/habbinho-hotel/gamedata.git
+GAMEDATA_REF=main
 while IFS='=' read -r key value || [[ -n $key ]]; do
   case "$key" in
-    POLARIS_REPO|POLARIS_REF|OCTANE_REPO|OCTANE_REF|OCTANE_RENDERER_REPO|OCTANE_RENDERER_REF)
+    POLARIS_REPO|POLARIS_REF|OCTANE_REPO|OCTANE_REF|OCTANE_RENDERER_REPO|OCTANE_RENDERER_REF|GAMEDATA_REPO|GAMEDATA_REF)
       if [[ -n $value ]]; then
         printf -v "$key" '%s' "$value"
       fi
@@ -85,8 +94,8 @@ clone_one() (
     printf '[ok] %s já existe em %s\n' "$name" "$dir"
     return 0
   fi
-  if [[ -e $dir || -L $dir ]]; then
-    fail "$name existe e não é um checkout git: $dir"
+  if [[ -L $dir || ( -e $dir && ( ! -d $dir || -n $(ls -A -- "$dir") ) ) ]]; then
+    fail "$name precisa de um diretório vazio ou de um checkout git: $dir"
   fi
   printf '[clone] %s (%s)\n' "$name" "$ref"
   local staging
@@ -141,9 +150,27 @@ sync_one() {
   fi
 }
 
+sync_gamedata() {
+  local dir=$sources_dir/gamedata
+  if [[ -n ${GAMEDATA_DIR:-} || -L $dir ]]; then
+    return
+  fi
+  if [[ ! -e $dir/.git ]]; then
+    # Preserve um pack instalado no destino ou no caminho local legado.
+    if [[ -d $dir && -n $(ls -A -- "$dir") ]] ||
+       [[ -d gamedata && -n $(ls -A -- gamedata) ]]; then
+      return
+    fi
+  fi
+  sync_one gamedata "$GAMEDATA_REPO" "$GAMEDATA_REF" "$dir" ""
+}
+
 sync_one Polaris-Emulator "$POLARIS_REPO" "$POLARIS_REF" "$POLARIS_DIR" "${POLARIS_SOURCE_DIR:-}"
 sync_one Octane "$OCTANE_REPO" "$OCTANE_REF" "$OCTANE_DIR" "${OCTANE_SOURCE_DIR:-}"
 sync_one Octane-Renderer "$OCTANE_RENDERER_REPO" "$OCTANE_RENDERER_REF" "$OCTANE_RENDERER_DIR" "${OCTANE_RENDERER_SOURCE_DIR:-}"
+if [[ $with_gamedata == --with-gamedata ]]; then
+  sync_gamedata
+fi
 
 POLARIS_REVISION=$(git -C "$POLARIS_DIR" rev-parse HEAD)
 OCTANE_REVISION=$(git -C "$OCTANE_DIR" rev-parse HEAD)

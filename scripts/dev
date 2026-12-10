@@ -48,7 +48,9 @@ revision_of() {
 }
 
 if [[ $mode == local ]]; then
-  if [[ $action == up || $action == build ]]; then
+  if [[ $action == up ]]; then
+    ./scripts/sources update --with-gamedata
+  elif [[ $action == build ]]; then
     ./scripts/sources
   fi
 

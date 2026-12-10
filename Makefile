@@ -7,11 +7,8 @@ up:
 dev local:
 	HOTEL_MODE=local ./scripts/dev up
 
-sources:
-	./scripts/sources
-
-pull:
-	./scripts/sources update
+sources pull:
+	./scripts/sources update --with-gamedata
 
 build:
 	HOTEL_MODE=local ./scripts/dev build

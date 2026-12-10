@@ -35,7 +35,7 @@ make dev
 make smoke
 ```
 
-O primeiro build baixa dependências do Maven e do Yarn e pode demorar. Coloque o pack local de assets em `.sources/gamedata/` ou defina `GAMEDATA_DIR` para usar outro local. Instalações com o pack em `./gamedata` continuam funcionando. O `make dev` valida os arquivos obrigatórios antes de subir e monta o mesmo diretório, somente leitura, no Polaris e no Octane.
+O primeiro build baixa dependências do Maven e do Yarn e pode demorar. O `make dev` clona o pack de assets em `.sources/gamedata/` e atualiza esse checkout quando ele está limpo. Para usar um pack já instalado, defina `GAMEDATA_DIR` ou mantenha o pack em `./gamedata`. Antes de subir, o script valida os arquivos obrigatórios e monta o pack em modo somente leitura no Polaris e no Octane.
 
 Layout padrão:
 
@@ -56,7 +56,7 @@ O Git do hotel ignora todo o diretório `.sources/`.
 Comandos úteis:
 
 ```sh
-make sources  # sincroniza os repositórios e grava .sources/metadata.env
+make sources  # sincroniza os repositórios, incluindo gamedata
 make pull     # executa a mesma sincronização sem compilar
 make build    # compila as duas imagens sem subir
 make watch    # recompila e recria os serviços ao alterar fontes
@@ -77,6 +77,8 @@ make dev
 ```
 
 `SOURCES_DIR` muda o diretório dos clones e do pack local. Em modo local, `./scripts/dev up` e `./scripts/dev build` também clonam os repositórios ausentes e atualizam os clones limpos. O script preserva checkouts com alterações locais e os caminhos explícitos informados acima. Para escolher uma branch, tag ou SHA, edite `sources.env` ou exporte `POLARIS_REF`, `OCTANE_REF` e `OCTANE_RENDERER_REF`.
+
+Use `GAMEDATA_REF` para escolher a revisão do pack e `GAMEDATA_REPO` para trocar o repositório de origem. O pack é necessário para subir a stack local. O build das imagens usa apenas os três repositórios de código.
 
 O Octane resolve o Renderer em um diretório irmão chamado `Octane-Renderer`; os checkouts em `.sources` já ficam nesse layout e os Dockerfiles preservam a composição. O Vite no host é opcional. Com a stack de `make dev` no ar, copie os exemplos de `public/configuration/` como o instalador do Octane faz e aponte `asset.url`, `gamedata.url` e `image.library.url` para o edge (`http://localhost:8080/gamedata` e `http://localhost:8080/gamedata/c_images/`). Use `AUTH_PROXY_TARGET=http://127.0.0.1:8080` e `ws://localhost:8080/ws`; o README do Octane descreve o instalador, o restante do fluxo e os requisitos de Node 22.12+ e Yarn 4.
 
